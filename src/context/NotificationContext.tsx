@@ -35,7 +35,7 @@ export interface NotificationCtx {
   hasNewInquiries: boolean;
   hasNewGrades: boolean;
 
-  markMessageRead: (id: number) => Promise<void>;
+  markMessageRead: (id: number) => Promise<boolean>;
   markInquirySeen: (id: number) => void;
   markGradeSeen:   (id: number) => void;
 
@@ -49,7 +49,7 @@ const defaultCtx: NotificationCtx = {
   hasNewMessages:   false,
   hasNewInquiries:  false,
   hasNewGrades:     false,
-  markMessageRead: async () => {},
+  markMessageRead: async () => false,
   markInquirySeen: () => {},
   markGradeSeen:   () => {},
   refresh:         () => {},
@@ -116,11 +116,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [user]);
 
   // Mark a single message as read via API
-  const markMessageRead = useCallback(async (id: number) => {
+  const markMessageRead = useCallback(async (id: number): Promise<boolean> => {
     try {
       await markRead(id);
       setUnreadMessageIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
-    } catch { /* silent */ }
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   // Dismiss an inquiry notification (localStorage)
