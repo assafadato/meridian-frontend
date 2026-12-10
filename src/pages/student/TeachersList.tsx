@@ -79,17 +79,21 @@ const TeachersList: React.FC = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  const isMsgUnread = useCallback(
+    (m: Message) => m.id != null && (!m.readByRecipient || unreadMessageIds.has(m.id)),
+    [unreadMessageIds],
+  );
+
   /** Messages from a specific teacher that are unread */
   const unreadFromTeacher = (teacherUsername: string) =>
-    inbox.filter((m) => m.fromUsername === teacherUsername && m.id != null && unreadMessageIds.has(m.id));
+    inbox.filter((m) => m.fromUsername === teacherUsername && isMsgUnread(m));
 
   /** Click teacher card → mark all their unread messages as read */
   const handleCardClick = async (t: TeacherInfo) => {
     const unread = unreadFromTeacher(t.displayName);
     if (unread.length === 0) return;
     for (const m of unread) {
-      if (m.id != null) {
-        await markMessageRead(m.id);
+      if (m.id != null && await markMessageRead(m.id)) {
         setInbox((prev) => prev.map((msg) => msg.id === m.id ? { ...msg, readByRecipient: true } : msg));
       }
     }
@@ -97,9 +101,10 @@ const TeachersList: React.FC = () => {
 
   /** Click individual message row → mark that message as read */
   const handleMessageRowClick = async (m: Message) => {
-    if (m.id != null && unreadMessageIds.has(m.id)) {
-      await markMessageRead(m.id);
-      setInbox((prev) => prev.map((msg) => msg.id === m.id ? { ...msg, readByRecipient: true } : msg));
+    if (m.id != null && isMsgUnread(m)) {
+      if (await markMessageRead(m.id)) {
+        setInbox((prev) => prev.map((msg) => msg.id === m.id ? { ...msg, readByRecipient: true } : msg));
+      }
     }
   };
 
@@ -216,7 +221,7 @@ const TeachersList: React.FC = () => {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
         <InboxIcon color="primary" />
         <Typography variant="h6" fontWeight={600}>Messages from Teachers</Typography>
-        {inbox.some((m) => m.id != null && unreadMessageIds.has(m.id)) && (
+        {inbox.some(isMsgUnread) && (
           <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: 'error.main' }} />
         )}
       </Box>
@@ -227,7 +232,7 @@ const TeachersList: React.FC = () => {
         ) : (
           <List disablePadding>
             {inbox.map((m, i) => {
-              const isUnread = m.id != null && unreadMessageIds.has(m.id);
+              const isUnread = isMsgUnread(m);
               return (
                 <React.Fragment key={m.id}>
                   <Tooltip title={isUnread ? 'Click to mark as read' : ''} placement="left">

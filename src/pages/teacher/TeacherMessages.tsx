@@ -113,17 +113,23 @@ const TeacherMessages: React.FC = () => {
       .sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')),
     [inquiries]);
 
+  const isMsgUnread = useCallback(
+    (m: Message) => m.id != null && (!m.readByRecipient || unreadMessageIds.has(m.id)),
+    [unreadMessageIds],
+  );
+
   const hasUnreadMsg = (s: StudentProfile) =>
-    messagesFor(s).some((m) => m.id != null && unreadMessageIds.has(m.id));
+    messagesFor(s).some(isMsgUnread);
 
   const hasNewInq = (s: StudentProfile) =>
     inquiriesFor(s).some((i) => i.id != null && newInquiryIds.has(i.id));
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const handleMsgClick = async (m: Message) => {
-    if (m.id != null && unreadMessageIds.has(m.id)) {
-      await markMessageRead(m.id);
-      setMessages((prev) => prev.map((x) => x.id === m.id ? { ...x, readByRecipient: true } : x));
+    if (m.id != null && isMsgUnread(m)) {
+      if (await markMessageRead(m.id)) {
+        setMessages((prev) => prev.map((x) => x.id === m.id ? { ...x, readByRecipient: true } : x));
+      }
     }
   };
 
@@ -282,7 +288,7 @@ const TeacherMessages: React.FC = () => {
                 <Box sx={{ flex: 1, borderRight: { md: '1px solid rgba(0,0,0,0.1)' }, overflow: 'auto' }}>
                   <Box sx={{ px: 2, py: 1.5, bgcolor: 'grey.50', display: 'flex', gap: 1, alignItems: 'center', position: 'sticky', top: 0, zIndex: 1 }}>
                     <Typography variant="subtitle2" fontWeight={700}>Messages</Typography>
-                    {selMsgs.some((m) => m.id != null && unreadMessageIds.has(m.id)) && <RedDot />}
+                    {selMsgs.some(isMsgUnread) && <RedDot />}
                     <Chip label={selMsgs.length} size="small" sx={{ ml: 'auto' }} />
                   </Box>
 
@@ -291,7 +297,7 @@ const TeacherMessages: React.FC = () => {
                   ) : (
                     <List disablePadding>
                       {selMsgs.map((m, i) => {
-                        const isUnread = m.id != null && unreadMessageIds.has(m.id);
+                        const isUnread = isMsgUnread(m);
                         return (
                           <React.Fragment key={m.id}>
                             <Tooltip title={isUnread ? 'Click to mark as read' : ''} placement="left">
